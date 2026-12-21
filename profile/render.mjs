@@ -80,7 +80,7 @@ const CSS = `text{font-family:JBM,ui-monospace,monospace}
 
 async function svg(w, h, T, body, { sample = false, title = '' } = {}) {
   let inner = `<rect x=".5" y=".5" width="${w - 1}" height="${h - 1}" rx="14" fill="${T.card}" stroke="${T.border}"/>`
-  if (title) inner += text(32, 44, title, { size: 16, fill: T.muted, cls: '' })
+  if (title) inner += text(32, 46, title, { size: 20, fill: T.muted, cls: '' })
   if (sample) inner += `<rect x="${w - 140}" y="22" width="116" height="28" rx="6" fill="none" stroke="${T.border}"/>` + text(w - 82, 41, 'Sample data', { size: 14, fill: T.muted, anchor: 'middle', cls: '' })
   inner += body
   const texts = [...inner.matchAll(/<text[^>]*font-weight="(\d+)"[^>]*>([^<]*)<\/text>/g)]
@@ -126,7 +126,7 @@ async function header(T, theme, face) {
   letters.forEach((g, li) => g.split(' ').forEach((row, ry) => [...row].forEach((b, rx) => b === '1' && on.add(`${1 + li * 6 + rx},${1 + ry}`))))
   const rand = rng(7)
   for (let x = 0; x < cols; x++) for (let y = 0; y < rows; y++) {
-    const r = rand(), lvl = r < 0.6 ? 0 : r < 0.9 ? 1 : 2
+    const r = rand(), lvl = theme === 'dark' ? (r < 0.7 ? 0 : 1) : r < 0.62 ? 0 : r < 0.94 ? 1 : 2
     body += sqr(gx + x * cell, gy + y * cell, cell - 3, T.sq[lvl], 0.1 + x * 0.025, 'p', 2.5)
     if (on.has(`${x},${y}`)) body += sqr(gx + x * cell, gy + y * cell, cell - 3, full(T), 1.4 + x * 0.05, 'p', 2.5)
   }
@@ -140,17 +140,17 @@ async function header(T, theme, face) {
 }
 
 async function about(T) {
-  const items = cfg.about, top = 96, gap = 54, h = top + items.length * gap + 10
+  const items = cfg.about, top = 104, gap = 58, h = top + items.length * gap + 10
   let body = `<path d="M56 ${top - 6} V ${top + (items.length - 1) * gap - 6}" stroke="${T.sq[3]}" stroke-width="3" fill="none" pathLength="1" stroke-dasharray="1" class="l" style="${d(0.2)}"/>`
   items.forEach((it, i) => {
     const y = top + i * gap, t = 0.3 + i * 0.6
     const hash = createHash('sha1').update(it.message).digest('hex').slice(0, 7)
     body += `<circle cx="56" cy="${y - 6}" r="8" fill="${T.sq[3]}" stroke="${T.card}" stroke-width="3" class="p" style="${d(t)}"/>`
     let x = 86
-    body += text(x, y, hash, { fill: T.sq[3], weight: 700, delay: t }); x += cw(20) * 8
-    if (i === 0) { body += text(x, y, '(HEAD -> main)', { fill: full(T), weight: 700, delay: t }); x += cw(20) * 15 }
-    body += text(x, y, it.message, { fill: T.text, delay: t + 0.1 })
-    body += text(1248, y, it.when, { fill: T.muted, anchor: 'end', delay: t + 0.2 })
+    body += text(x, y, hash, { size: 22, fill: T.sq[3], weight: 700, delay: t }); x += cw(22) * 8
+    if (i === 0) { body += text(x, y, '(HEAD -> main)', { size: 22, fill: full(T), weight: 700, delay: t }); x += cw(22) * 15 }
+    body += text(x, y, it.message, { size: 22, fill: T.text, delay: t + 0.1 })
+    body += text(1248, y, it.when, { size: 20, fill: T.muted, anchor: 'end', delay: t + 0.2 })
   })
   return svg(1280, h, T, body, { title: '~ $ git log --graph --oneline' })
 }
@@ -161,14 +161,14 @@ async function stack(T) {
   cfg.stack.forEach((s, i) => {
     const x = 32 + (i % 8) * 152, y = 74 + Math.floor(i / 8) * 152
     body += `<g class="x" style="${d(0.2 + i * 0.12)}"><rect x="${x}" y="${y}" width="140" height="140" rx="10" fill="${T.sq[0]}" stroke="${T.border}"/>${icon(s.icon, x + 46, y + 28, 48, T.text)}`
-    body += `<text x="${x + 70}" y="${y + 116}" font-size="16" font-weight="400" fill="${T.muted}" text-anchor="middle">${esc(s.name)}</text></g>`
+    body += `<text x="${x + 70}" y="${y + 116}" font-size="19" font-weight="400" fill="${T.muted}" text-anchor="middle">${esc(s.name)}</text></g>`
   })
   return svg(1280, h, T, body, { title: '~ $ ls ~/stack' })
 }
 
 async function stats(T) {
   const s = gh.stats
-  const items = [['commits', s.commits], ['PRs', s.prs], ['issues', s.issues], ['stars', s.stars], ['repos', s.repos]]
+  const items = [['contribs', gh.totalContributions ?? s.commits], ['commits', s.commits], ['repos', s.repos], ['followers', s.followers], ['PRs', s.prs]]
   let body = ''
   items.forEach(([label, v], i) => {
     const cx = 75 + i * 120, n = Math.min(13, Math.max(1, Math.round(Math.log2(v + 1) * 1.4))) // log scale so small numbers still show
@@ -176,15 +176,15 @@ async function stats(T) {
       const lvl = j < n * 0.4 ? 4 : j < n * 0.75 ? 3 : 2
       body += `<rect x="${cx - 36}" y="${352 - (j + 1) * 18}" width="72" height="14" rx="3" fill="${T.sq[lvl]}" class="d" style="${d(0.3 + i * 0.25 + j * 0.07)}"/>`
     }
-    body += text(cx, 352 - n * 18 - 14, v.toLocaleString('en-US'), { size: 22, weight: 700, fill: T.text, anchor: 'middle', delay: 0.5 + i * 0.25 + n * 0.07 })
-    body += text(cx, 384, label, { size: 16, fill: T.muted, anchor: 'middle', delay: 0.3 + i * 0.25 })
+    body += text(cx, 352 - n * 18 - 14, v.toLocaleString('en-US'), { size: 28, weight: 700, fill: T.text, anchor: 'middle', delay: 0.5 + i * 0.25 + n * 0.07 })
+    body += text(cx, 388, label, { size: 20, fill: T.muted, anchor: 'middle', delay: 0.3 + i * 0.25 })
   })
   return svg(630, 420, T, body, { sample: !REAL, title: '~ $ git shortlog --stats' })
 }
 
 async function languages(T) {
   const total = gh.languages.reduce((a, l) => a + l.size, 0) || 1
-  const top = gh.languages.slice(0, 4).map((l) => ({ name: l.name, pct: (l.size / total) * 100 }))
+  const top = gh.languages.slice(0, 4).map((l) => ({ name: l.name.replace(' Notebook', ''), pct: (l.size / total) * 100 }))
   const rest = 100 - top.reduce((a, l) => a + l.pct, 0)
   if (rest > 0.5) top.push({ name: 'Other', pct: rest })
   const colors = [T.sq[4], T.sq[3], T.sq[2], T.sq[1], T.muted]
@@ -193,12 +193,12 @@ async function languages(T) {
   top.map((l, i) => [l.pct % 1, i]).sort((a, b) => b[0] - a[0]).slice(0, left).forEach(([, i]) => counts[i]++)
   const cells = counts.flatMap((c, i) => Array(c).fill(colors[i]))
   let body = ''
-  cells.forEach((c, i) => (body += sqr(32 + (i % 10) * 28, 84 + Math.floor(i / 10) * 28, 24, c, 0.2 + i * 0.03, 'p', 3)))
+  cells.forEach((c, i) => (body += sqr(32 + (i % 10) * 27, 84 + Math.floor(i / 10) * 27, 23, c, 0.2 + i * 0.03, 'p', 3)))
   top.forEach((l, i) => {
-    const y = 110 + i * 52
-    body += sqr(356, y - 18, 22, colors[i], 0.4 + i * 0.3, 'p', 3)
-    body += text(392, y, l.name, { size: 18, fill: T.text, delay: 0.4 + i * 0.3 })
-    body += text(598, y, `${counts[i]}%`, { size: 18, weight: 700, fill: T.text, anchor: 'end', delay: 0.4 + i * 0.3 })
+    const y = 112 + i * 54
+    body += sqr(330, y - 19, 24, colors[i], 0.4 + i * 0.3, 'p', 3)
+    body += text(368, y, l.name, { size: 22, fill: T.text, delay: 0.4 + i * 0.3 })
+    body += text(600, y, `${counts[i]}%`, { size: 22, weight: 700, fill: T.text, anchor: 'end', delay: 0.4 + i * 0.3 })
   })
   return svg(630, 420, T, body, { sample: !REAL, title: '~ $ languages --by-size' })
 }
@@ -236,16 +236,16 @@ async function streak(T) {
   const total = gh.totalContributions ?? cal.reduce((a, c) => a + c.count, 0)
   const col = [[total.toLocaleString('en-US'), 'contributions', 'in the last year'], [days(cur), 'current streak', range(curStart, curEnd)], [days(best.len), 'longest streak', range(best.start, best.end)]]
   col.forEach(([big, label, sub], i) => {
-    const x = 880 + (i % 2) * 190, y = i < 2 ? 112 : 196
-    body += text(x, y, big, { size: 28, weight: 700, fill: i === 2 ? full(T) : T.text, delay: 0.5 + i * 0.3 })
-    body += text(x, y + 24, label, { size: 15, fill: T.text, delay: 0.6 + i * 0.3 })
-    body += text(x, y + 44, sub, { size: 13, fill: T.muted, delay: 0.6 + i * 0.3 })
+    const x = 866 + (i % 2) * 200, y = i < 2 ? 110 : 200
+    body += text(x, y, big, { size: 34, weight: 700, fill: i === 2 ? full(T) : T.text, delay: 0.5 + i * 0.3 })
+    body += text(x, y + 28, label, { size: 18, fill: T.text, delay: 0.6 + i * 0.3 })
+    body += text(x, y + 50, sub, { size: 16, fill: T.muted, delay: 0.6 + i * 0.3 })
   })
   return svg(1280, 290, T, body, { sample: !REAL, title: '~ $ git log --since="1 year ago"' })
 }
 
 async function projectsHead(T) {
-  let body = text(32, 64, '~ $ ls ~/projects', { size: 26, weight: 700, fill: T.text, delay: 0.2 })
+  let body = text(32, 64, '~ $ ls ~/projects', { size: 28, weight: 700, fill: T.text, delay: 0.2 })
   for (let i = 0; i < 4; i++) body += sqr(1150 + i * 26, 44, 20, T.sq[1 + i], 0.3 + i * 0.15, 'p', 3)
   return svg(1280, 100, T, body)
 }
@@ -255,12 +255,12 @@ async function project(T, p) {
   let body = ''
   for (let i = 0; i < 5; i++) body += sqr(32 + i * 18, 30, 14, T.sq[4 - (i % 4)], 0.2 + i * 0.1, 'p', 2)
   body += text(32, 86, p.name, { size: 28, weight: 700, fill: T.text, delay: 0.4 })
-  wrap(p.description, Math.floor(566 / cw(16))).slice(0, 2).forEach((l, i) => (body += text(32, 120 + i * 24, l, { size: 16, fill: T.muted, delay: 0.6 + i * 0.1 })))
-  body += `<circle cx="40" cy="172" r="7" fill="${LANG_COLORS[p.language] ?? full(T)}" class="p" style="${d(0.9)}"/>` + text(54, 178, p.language, { size: 15, fill: T.text, delay: 0.9 })
-  let x = 54 + cw(15) * p.language.length + 24
+  wrap(p.description, Math.floor(570 / cw(19))).slice(0, 2).forEach((l, i) => (body += text(32, 122 + i * 26, l, { size: 19, fill: T.muted, delay: 0.6 + i * 0.1 })))
+  body += `<circle cx="40" cy="172" r="7" fill="${LANG_COLORS[p.language] ?? full(T)}" class="p" style="${d(0.9)}"/>` + text(54, 178, p.language, { size: 17, fill: T.text, delay: 0.9 })
+  let x = 54 + cw(17) * p.language.length + 24
   p.tags.forEach((t, i) => {
-    const w = cw(13) * t.length + 20
-    body += `<rect x="${x}" y="158" width="${w}" height="26" rx="4" fill="${T.sq[0]}" stroke="${T.border}" class="f" style="${d(1 + i * 0.15)}"/>` + text(x + w / 2, 176, t, { size: 13, fill: T.muted, anchor: 'middle', delay: 1 + i * 0.15 })
+    const w = cw(15) * t.length + 20
+    body += `<rect x="${x}" y="158" width="${w}" height="26" rx="4" fill="${T.sq[0]}" stroke="${T.border}" class="f" style="${d(1 + i * 0.15)}"/>` + text(x + w / 2, 177, t, { size: 15, fill: T.muted, anchor: 'middle', delay: 1 + i * 0.15 })
     x += w + 10
   })
   return svg(630, 210, T, body)
@@ -273,9 +273,9 @@ async function linkButton(T, l, i) {
 }
 
 async function footer(T) {
-  let body = text(32, 58, '~ $ git push origin main', { size: 22, weight: 700, fill: T.text, delay: 0.2 })
-  for (let i = 0; i < 40; i++) body += sqr(32 + i * 30.4, 86, 24, T.sq[2 + (i % 3 === 0)], 0.8 + i * 0.06, 'p', 3)
-  body += text(32, 158, 'Everything up-to-date', { size: 20, fill: T.muted, delay: 3.4 })
+  let body = text(32, 58, '~ $ git push origin main', { size: 26, weight: 700, fill: T.text, delay: 0.2 })
+  for (let i = 0; i < 40; i++) body += sqr(32 + i * 30.4, 86, 24, mix(T.sq[2], full(T), i / 39), 0.8 + i * 0.06, 'p', 3)
+  body += text(32, 160, 'Everything up-to-date', { size: 22, fill: T.muted, delay: 3.4 })
   return svg(1280, 190, T, body)
 }
 
