@@ -1,0 +1,43 @@
+{
+  "username": "harshithvinesh",
+  "name": "HARSHITH",
+  "role": "Web developer who builds websites and WhatsApp automations",
+  "location": "Hanamkonda, India",
+  "photo": { "file": "avatar.jpg", "crop": { "left": 255, "top": 80, "size": 440 } },
+  "about": [
+    { "message": "building a WhatsApp AI receptionist for local businesses", "when": "today" },
+    { "message": "learning reinforcement learning by teaching an AI Snake", "when": "this week" },
+    { "message": "shipped my ink portfolio at harshith-vinesh.vercel.app", "when": "this month" },
+    { "message": "started building websites for local businesses", "when": "2025" }
+  ],
+  "stack": [
+    { "name": "JavaScript", "icon": "javascript" },
+    { "name": "TypeScript", "icon": "typescript" },
+    { "name": "React", "icon": "react" },
+    { "name": "Node.js", "icon": "nodedotjs" },
+    { "name": "Express", "icon": "express" },
+    { "name": "MongoDB", "icon": "mongodb" },
+    { "name": "Python", "icon": "python" },
+    { "name": "n8n", "icon": "n8n" },
+    { "name": "WhatsApp", "icon": "whatsapp" },
+    { "name": "Claude", "icon": "claude" },
+    { "name": "Tailwind", "icon": "tailwindcss" },
+    { "name": "Vercel", "icon": "vercel" },
+    { "name": "Supabase", "icon": "supabase" },
+    { "name": "Git", "icon": "git" },
+    { "name": "Figma", "icon": "figma" },
+    { "name": "C++", "icon": "cplusplus" }
+  ],
+  "projects": [
+    { "name": "snake-ai", "url": "https://github.com/harshithvinesh/snake-ai", "description": "An AI that teaches itself Snake with Q-learning. Watch it play live.", "language": "Python", "tags": ["reinforcement learning", "game"] },
+    { "name": "next-please", "url": "https://github.com/harshithvinesh/next-please", "description": "Token queue for clinics: scan, take a token, watch your turn on your phone.", "language": "JavaScript", "tags": ["web app", "clinics"] },
+    { "name": "automations", "url": "https://github.com/harshithvinesh/automations", "description": "Automation demos for local businesses, like WhatsApp refill reminders.", "language": "JavaScript", "tags": ["n8n", "whatsapp"] },
+    { "name": "portfolio", "url": "https://github.com/harshithvinesh/harshith-vinesh-portfolio", "description": "My ink portfolio: websites and automations, drawn by a pen as you scroll.", "language": "HTML", "tags": ["portfolio", "animation"] }
+  ],
+  "links": [
+    { "label": "Instagram", "url": "https://instagram.com/harshaag_25", "icon": "instagram" },
+    { "label": "GitHub", "url": "https://github.com/harshithvinesh", "icon": "github" },
+    { "label": "Website", "url": "https://harshith-vinesh.vercel.app", "icon": "globe" },
+    { "label": "Email", "url": "mailto:harshithshiva28@gmail.com", "icon": "gmail" }
+  ]
+}
