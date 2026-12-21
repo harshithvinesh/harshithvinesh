@@ -14,8 +14,9 @@ const REAL = existsSync(dataFile)
 const gh = REAL ? JSON.parse(readFileSync(dataFile, 'utf8')) : sampleData()
 
 const THEMES = {
-  light: { card: '#FBF3EC', border: '#EAD3CC', text: '#1E0B0C', muted: '#7A5E5A', sq: ['#F1E2DD', '#F7C6BF', '#F08A80', '#E1141A', '#9A0B10'] },
-  dark: { card: '#140A0B', border: '#2E1A1C', text: '#FBF3EC', muted: '#A98F8B', sq: ['#24100F', '#5A0D12', '#9A1218', '#E1141A', '#FF5A5E'] },
+  // Apple: white and graphite cards, Apple's greys, system blue
+  light: { card: '#FFFFFF', border: '#E3E3E8', text: '#1D1D1F', muted: '#6E6E73', sq: ['#EFEFF4', '#CFE3FF', '#7DB8FF', '#007AFF', '#0058D0'] },
+  dark: { card: '#161617', border: '#2C2C2E', text: '#F5F5F7', muted: '#98989D', sq: ['#232326', '#0D2D57', '#0B4E9E', '#0A84FF', '#5AB0FF'] },
 }
 // "full" end of the ramp: in light the darkest red, in dark the brightest
 const full = (T) => T.sq[4]
@@ -80,10 +81,22 @@ const CSS = `text{font-family:JBM,ui-monospace,monospace}
 .x{animation-name:flip}@keyframes flip{${KEYS('opacity:0;transform:scaleX(0)', 'opacity:1;transform:scaleX(1)')}}
 .l{animation-name:draw;animation-timing-function:linear}@keyframes draw{0%{stroke-dashoffset:1}22%,86%{stroke-dashoffset:0}92%,100%{stroke-dashoffset:1}}
 .s{animation-name:sweep;animation-timing-function:ease-in-out}@keyframes sweep{0%{transform:translateX(0);opacity:0}3%{opacity:1}14%{transform:translateX(1000px);opacity:0}100%{transform:translateX(1000px);opacity:0}}
+.glow{transform-box:view-box;transform-origin:center;animation:spin 7s linear infinite}@keyframes spin{to{transform:rotate(1turn)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}.s{opacity:0}}`
 
-async function svg(w, h, T, body, { sample = false, head: hd = null, bare = false } = {}) {
+// Siri / Apple Intelligence style: a soft rainbow that keeps circling the card's edge
+const GLOW = ['#BC82F3', '#F5B9EA', '#8D9FFF', '#AA6EEE', '#FF6778', '#FFBA71', '#C686FF', '#BC82F3']
+function glow(w, h) {
+  const s = Math.ceil(Math.hypot(w, h)), stops = GLOW.map((c, i) => `<stop offset="${i / (GLOW.length - 1)}" stop-color="${c}"/>`).join('')
+  const ring = (sw, extra = '') => `<rect x="2" y="2" width="${w - 4}" height="${h - 4}" rx="23" fill="none" stroke="#fff" stroke-width="${sw}"${extra}/>`
+  return `<defs><linearGradient id="gl">${stops}</linearGradient><filter id="soft" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="7"/></filter>
+<mask id="ring" maskUnits="userSpaceOnUse" x="0" y="0" width="${w}" height="${h}">${ring(16, ' filter="url(#soft)"')}${ring(2.5)}</mask></defs>
+<g mask="url(#ring)"><rect class="glow" x="${(w - s) / 2}" y="${(h - s) / 2}" width="${s}" height="${s}" fill="url(#gl)"/></g>`
+}
+
+async function svg(w, h, T, body, { sample = false, head: hd = null, bare = false, glowing = false } = {}) {
   let inner = bare ? '' : `<rect x=".5" y=".5" width="${w - 1}" height="${h - 1}" rx="24" fill="${T.card}" stroke="${T.border}"/>`
+  if (glowing) inner += glow(w, h)
   if (hd) inner += badge(T, 32, 26, hd[2]) + text(96, 60, hd[0], { size: 26, weight: 700, fill: T.text, cls: '' }) + (sample ? '' : text(w - 32, 58, hd[1], { size: 18, fill: T.muted, anchor: 'end', cls: '' }))
   if (sample) inner += `<rect x="${w - 140}" y="22" width="116" height="28" rx="6" fill="none" stroke="${T.border}"/>` + text(w - 82, 41, 'Sample data', { size: 14, fill: T.muted, anchor: 'middle', cls: '' })
   inner += body
@@ -141,7 +154,7 @@ async function header(T, theme, face) {
   roleLines.forEach((l, i) => (body += text(gx, gy + rows * cell + 56 + i * 36, l, { size: 26, fill: T.text, weight: 700, delay: 2.6 + i * 0.2 })))
   const chips = [[cfg.location, 'pin'], ...cfg.stack.main.slice(0, 3).map((s) => [s.name, s.icon])]
   chipRow(T, chips, gx, gy + rows * cell + 56 + (roleLines.length - 1) * 36 + 26, 1248, { h: 44, size: 18, delay: 3 }).forEach((c) => (body += c))
-  return svg(1280, 420, T, body)
+  return svg(1280, 420, T, body, { glowing: true })
 }
 
 // a 3x3 square badge: the section's icon, made of squares like everything else
