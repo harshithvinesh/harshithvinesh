@@ -1,6 +1,6 @@
 // Draws every profile card as an animated SVG (light + dark) into profile/cards/ and writes README.md.
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import sharp from 'sharp'
 import * as icons from 'simple-icons'
@@ -50,9 +50,12 @@ const fmtDate = (s) => new Date(s + 'T00:00:00Z').toLocaleDateString('en-US', { 
 function icon(slug, x, y, size, fill) {
   const ic = icons['si' + slug[0].toUpperCase() + slug.slice(1)]
   if (ic) return `<path transform="translate(${x} ${y}) scale(${size / 24})" d="${ic.path}" fill="${fill}"/>`
-  // no logo: a simple line icon (a globe)
-  const c = size / 2, r = size / 2 - 1.5
-  return `<g fill="none" stroke="${fill}" stroke-width="2"><circle cx="${x + c}" cy="${y + c}" r="${r}"/><ellipse cx="${x + c}" cy="${y + c}" rx="${r / 2.2}" ry="${r}"/><path d="M${x + 1.5} ${y + c}H${x + size - 1.5}"/></g>`
+  // no logo: simple line icons drawn on a 24-unit box
+  const k = size / 24, g = (inner) => `<g transform="translate(${x} ${y}) scale(${k})" fill="none" stroke="${fill}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</g>`
+  if (slug === 'pin') return g('<path d="M12 22s7-6.3 7-12a7 7 0 0 0-14 0c0 5.7 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>')
+  if (slug === 'arrow') return g('<path d="M7 17L17 7M9 7h8v8"/>')
+  if (slug === 'star') return `<path transform="translate(${x} ${y}) scale(${k})" d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z" fill="${fill}"/>`
+  return g('<circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20"/>') // globe
 }
 
 /* ---------- SVG wrapper: font, animation CSS, reduced motion ---------- */
@@ -68,8 +71,9 @@ async function fontCss(chars, weights) {
 }
 const KEYS = (a, b) => `0%{${a}}5%,86%{${b}}92%,100%{${a}}`
 const CSS = `text{font-family:JBM,ui-monospace,monospace}
-.p,.f,.d,.x,.l,.s{animation-duration:${CYCLE}s;animation-iteration-count:infinite;animation-fill-mode:both;animation-timing-function:cubic-bezier(.2,.8,.3,1.15)}
+.p,.f,.d,.x,.l,.s,.g{animation-duration:${CYCLE}s;animation-iteration-count:infinite;animation-fill-mode:both;animation-timing-function:cubic-bezier(.2,.8,.3,1.15)}
 .p,.x{transform-box:fill-box;transform-origin:center}
+.g{transform-box:fill-box;transform-origin:left;animation-name:grow}@keyframes grow{${KEYS('opacity:0;transform:scaleX(0)', 'opacity:1;transform:scaleX(1)')}}
 .p{animation-name:pop}@keyframes pop{${KEYS('opacity:0;transform:scale(0)', 'opacity:1;transform:scale(1)')}}
 .f{animation-name:fade}@keyframes fade{${KEYS('opacity:0', 'opacity:1')}}
 .d{animation-name:drop}@keyframes drop{0%{opacity:0;transform:translateY(-90px)}5%,86%{opacity:1;transform:translateY(0)}92%,100%{opacity:0;transform:translateY(0)}}
@@ -78,9 +82,9 @@ const CSS = `text{font-family:JBM,ui-monospace,monospace}
 .s{animation-name:sweep;animation-timing-function:ease-in-out}@keyframes sweep{0%{transform:translateX(0);opacity:0}3%{opacity:1}14%{transform:translateX(1000px);opacity:0}100%{transform:translateX(1000px);opacity:0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}.s{opacity:0}}`
 
-async function svg(w, h, T, body, { sample = false, title = '' } = {}) {
-  let inner = `<rect x=".5" y=".5" width="${w - 1}" height="${h - 1}" rx="14" fill="${T.card}" stroke="${T.border}"/>`
-  if (title) inner += text(32, 46, title, { size: 20, fill: T.muted, cls: '' })
+async function svg(w, h, T, body, { sample = false, head: hd = null, bare = false } = {}) {
+  let inner = bare ? '' : `<rect x=".5" y=".5" width="${w - 1}" height="${h - 1}" rx="24" fill="${T.card}" stroke="${T.border}"/>`
+  if (hd) inner += badge(T, 32, 26, hd[2]) + text(96, 60, hd[0], { size: 26, weight: 700, fill: T.text, cls: '' }) + (sample ? '' : text(w - 32, 58, hd[1], { size: 18, fill: T.muted, anchor: 'end', cls: '' }))
   if (sample) inner += `<rect x="${w - 140}" y="22" width="116" height="28" rx="6" fill="none" stroke="${T.border}"/>` + text(w - 82, 41, 'Sample data', { size: 14, fill: T.muted, anchor: 'middle', cls: '' })
   inner += body
   const texts = [...inner.matchAll(/<text[^>]*font-weight="(\d+)"[^>]*>([^<]*)<\/text>/g)]
@@ -135,72 +139,68 @@ async function header(T, theme, face) {
   body += `<g clip-path="url(#c)"><rect x="${gx - 160}" y="${gy}" width="140" height="${rows * cell}" fill="url(#g)" class="s" style="${d(1.4 + cols * 0.05)}"/></g>`
   const roleLines = wrap(cfg.role, Math.floor(800 / cw(26)))
   roleLines.forEach((l, i) => (body += text(gx, gy + rows * cell + 56 + i * 36, l, { size: 26, fill: T.text, weight: 700, delay: 2.6 + i * 0.2 })))
-  body += text(gx, gy + rows * cell + 56 + roleLines.length * 36 + 8, cfg.location, { size: 20, fill: T.muted, delay: 3 })
+  const chips = [[cfg.location, 'pin'], ...cfg.stack.main.slice(0, 3).map((s) => [s.name, s.icon])]
+  chipRow(T, chips, gx, gy + rows * cell + 56 + (roleLines.length - 1) * 36 + 26, 1248, { h: 44, size: 18, delay: 3 }).forEach((c) => (body += c))
   return svg(1280, 420, T, body)
 }
 
-async function about(T) {
-  const items = cfg.about, top = 104, gap = 58, h = top + items.length * gap + 10
-  let body = `<path d="M56 ${top - 6} V ${top + (items.length - 1) * gap - 6}" stroke="${T.sq[3]}" stroke-width="3" fill="none" pathLength="1" stroke-dasharray="1" class="l" style="${d(0.2)}"/>`
-  items.forEach((it, i) => {
-    const y = top + i * gap, t = 0.3 + i * 0.6
-    const hash = createHash('sha1').update(it.message).digest('hex').slice(0, 7)
-    body += `<circle cx="56" cy="${y - 6}" r="8" fill="${T.sq[3]}" stroke="${T.card}" stroke-width="3" class="p" style="${d(t)}"/>`
-    let x = 86
-    body += text(x, y, hash, { size: 22, fill: T.sq[3], weight: 700, delay: t }); x += cw(22) * 8
-    if (i === 0) { body += text(x, y, '(HEAD -> main)', { size: 22, fill: full(T), weight: 700, delay: t }); x += cw(22) * 15 }
-    body += text(x, y, it.message, { size: 22, fill: T.text, delay: t + 0.1 })
-    body += text(1248, y, it.when, { size: 20, fill: T.muted, anchor: 'end', delay: t + 0.2 })
+// a 3x3 square badge: the section's icon, made of squares like everything else
+function badge(T, x, y, bits, { size = 48, bg = full(T), fg = T.card, delay = 0.1 } = {}) {
+  const c = (size - 12) / 3
+  let s = `<g class="p" style="${d(delay)}"><rect x="${x}" y="${y}" width="${size}" height="${size}" rx="${size * 0.3}" fill="${bg}"/>`
+  ;[...bits].forEach((b, i) => (s += `<rect x="${x + 6 + (i % 3) * c + 1}" y="${y + 6 + Math.floor(i / 3) * c + 1}" width="${c - 2}" height="${c - 2}" rx="2" fill="${fg}" opacity="${b === '1' ? 1 : 0.25}"/>`))
+  return s + '</g>'
+}
+const BITS = { about: '010111010', stack: '111101111', activity: '001011111', streak: '100110111', projects: '110110011' }
+
+// a rounded pill with an optional logo; returns [svg, width]
+function chip(T, x, y, label, ic, { h = 52, size = 20, fill = T.sq[0], color = T.text, delay = 0, weight = 400 } = {}) {
+  const is = Math.round(h * 0.46), w = 18 + (ic ? is + 10 : 0) + cw(size) * label.length + 18
+  let s = `<g class="x" style="${d(delay)}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" fill="${fill}" stroke="${T.border}"/>`
+  if (ic) s += icon(ic, x + 18, y + (h - is) / 2, is, color)
+  s += `<text x="${x + 18 + (ic ? is + 10 : 0)}" y="${y + h / 2 + size * 0.35}" font-size="${size}" font-weight="${weight}" fill="${color}">${esc(label)}</text></g>`
+  return [s, w]
+}
+// chips flowing left to right, wrapping at maxX; returns the svg pieces (and .bottom)
+function chipRow(T, items, x0, y0, maxX, opts = {}) {
+  const h = opts.h ?? 52, out = []
+  let x = x0, y = y0
+  items.forEach(([label, ic], i) => {
+    let [s, w] = chip(T, x, y, label, ic, { ...opts, delay: (opts.delay ?? 0) + i * 0.1 })
+    if (x + w > maxX && x > x0) { x = x0; y += h + 12; [s, w] = chip(T, x, y, label, ic, { ...opts, delay: (opts.delay ?? 0) + i * 0.1 }) }
+    out.push(s); x += w + 12
   })
-  return svg(1280, h, T, body, { title: '~ $ git log --graph --oneline' })
+  out.bottom = y + h
+  return out
+}
+
+async function about(T) {
+  const items = cfg.about, top = 100, gap = 60, h = top + items.length * gap + 18
+  let body = ''
+  items.forEach((_, i) => (body += `<rect x="32" y="${top + i * gap}" width="1216" height="48" rx="14" fill="${T.sq[0]}" class="f" style="${d(0.2 + i * 0.5)}"/>`))
+  body += `<path d="M62 ${top + 24} V ${top + (items.length - 1) * gap + 24}" stroke="${T.sq[3]}" stroke-width="3" fill="none" pathLength="1" stroke-dasharray="1" class="l" style="${d(0.2)}"/>`
+  items.forEach((it, i) => {
+    const y = top + i * gap, t = 0.3 + i * 0.5, by = y + 32
+    const hash = createHash('sha1').update(it.message).digest('hex').slice(0, 7)
+    body += `<circle cx="62" cy="${y + 24}" r="8" fill="${T.sq[3]}" stroke="${T.sq[0]}" stroke-width="3" class="p" style="${d(t)}"/>`
+    let x = 88
+    body += text(x, by, hash, { size: 21, fill: T.sq[3], weight: 700, delay: t }); x += cw(21) * 8
+    if (i === 0) { body += text(x, by, '(HEAD -> main)', { size: 21, fill: full(T), weight: 700, delay: t }); x += cw(21) * 15 }
+    body += text(x, by, it.message, { size: 21, fill: T.text, delay: t + 0.1 })
+    body += text(1228, by, it.when, { size: 19, fill: T.muted, anchor: 'end', delay: t + 0.2 })
+  })
+  return svg(1280, h, T, body, { head: ['About me', 'git log --graph', BITS.about] })
 }
 
 async function stack(T) {
-  const rows = Math.ceil(cfg.stack.length / 8), h = 74 + rows * 152 + 14
-  let body = ''
-  cfg.stack.forEach((s, i) => {
-    const x = 32 + (i % 8) * 152, y = 74 + Math.floor(i / 8) * 152
-    body += `<g class="x" style="${d(0.2 + i * 0.12)}"><rect x="${x}" y="${y}" width="140" height="140" rx="10" fill="${T.sq[0]}" stroke="${T.border}"/>${icon(s.icon, x + 46, y + 28, 48, T.text)}`
-    body += `<text x="${x + 70}" y="${y + 116}" font-size="19" font-weight="400" fill="${T.muted}" text-anchor="middle">${esc(s.name)}</text></g>`
-  })
-  return svg(1280, h, T, body, { title: '~ $ ls ~/stack' })
-}
-
-async function stats(T) {
-  const s = gh.stats
-  const items = [['contribs', gh.totalContributions ?? s.commits], ['commits', s.commits], ['repos', s.repos], ['followers', s.followers], ['PRs', s.prs]]
-  let body = ''
-  items.forEach(([label, v], i) => {
-    const cx = 75 + i * 120, n = Math.min(13, Math.max(1, Math.round(Math.log2(v + 1) * 1.4))) // log scale so small numbers still show
-    for (let j = 0; j < n; j++) {
-      const lvl = j < n * 0.4 ? 4 : j < n * 0.75 ? 3 : 2
-      body += `<rect x="${cx - 36}" y="${352 - (j + 1) * 18}" width="72" height="14" rx="3" fill="${T.sq[lvl]}" class="d" style="${d(0.3 + i * 0.25 + j * 0.07)}"/>`
-    }
-    body += text(cx, 352 - n * 18 - 14, v.toLocaleString('en-US'), { size: 28, weight: 700, fill: T.text, anchor: 'middle', delay: 0.5 + i * 0.25 + n * 0.07 })
-    body += text(cx, 388, label, { size: 20, fill: T.muted, anchor: 'middle', delay: 0.3 + i * 0.25 })
-  })
-  return svg(630, 420, T, body, { sample: !REAL, title: '~ $ git shortlog --stats' })
-}
-
-async function languages(T) {
-  const total = gh.languages.reduce((a, l) => a + l.size, 0) || 1
-  const top = gh.languages.slice(0, 4).map((l) => ({ name: l.name.replace(' Notebook', ''), pct: (l.size / total) * 100 }))
-  const rest = 100 - top.reduce((a, l) => a + l.pct, 0)
-  if (rest > 0.5) top.push({ name: 'Other', pct: rest })
-  const colors = [T.sq[4], T.sq[3], T.sq[2], T.sq[1], T.muted]
-  // largest remainder, so the squares add up to exactly 100
-  const counts = top.map((l) => Math.floor(l.pct)), left = 100 - counts.reduce((a, b) => a + b, 0)
-  top.map((l, i) => [l.pct % 1, i]).sort((a, b) => b[0] - a[0]).slice(0, left).forEach(([, i]) => counts[i]++)
-  const cells = counts.flatMap((c, i) => Array(c).fill(colors[i]))
-  let body = ''
-  cells.forEach((c, i) => (body += sqr(32 + (i % 10) * 27, 84 + Math.floor(i / 10) * 27, 23, c, 0.2 + i * 0.03, 'p', 3)))
-  top.forEach((l, i) => {
-    const y = 112 + i * 54
-    body += sqr(330, y - 19, 24, colors[i], 0.4 + i * 0.3, 'p', 3)
-    body += text(368, y, l.name, { size: 22, fill: T.text, delay: 0.4 + i * 0.3 })
-    body += text(600, y, `${counts[i]}%`, { size: 22, weight: 700, fill: T.text, anchor: 'end', delay: 0.4 + i * 0.3 })
-  })
-  return svg(630, 420, T, body, { sample: !REAL, title: '~ $ languages --by-size' })
+  let body = text(32, 120, 'MAIN', { size: 15, weight: 700, fill: T.muted, delay: 0.2 })
+  const main = chipRow(T, cfg.stack.main.map((s) => [s.name, s.icon]), 32, 134, 1248, { delay: 0.3 })
+  body += main.join('')
+  const ty = main.bottom + 42
+  body += text(32, ty, 'TOOLS', { size: 15, weight: 700, fill: T.muted, delay: 0.8 })
+  const tools = chipRow(T, cfg.stack.tools.map((s) => [s.name, s.icon]), 32, ty + 14, 1248, { delay: 0.9 })
+  body += tools.join('')
+  return svg(1280, tools.bottom + 30, T, body, { head: ['Tech stack', '~/stack', BITS.stack] })
 }
 
 function streaks(cal) {
@@ -214,67 +214,129 @@ function streaks(cal) {
   for (let i = end; i >= 0 && cal[i].count > 0; i--) cur++
   return { best, cur, curStart: end - cur + 1, curEnd: end }
 }
+const levelOf = (count, max) => (count === 0 ? 0 : Math.min(4, Math.ceil((count / max) * 4)))
+
+async function activity(T) {
+  const s = gh.stats, cal = gh.calendar, max = Math.max(1, ...cal.map((c) => c.count))
+  let body = ''
+  const tiles = [s.stars > 0 ? ['stars earned', s.stars, '000010111'] : ['commits, last year', s.commits, '000010111'], ['contributions, last year', gh.totalContributions ?? s.commits, '001011111'], ['public repos', s.repos, '110110000'], ['followers', s.followers, '010111101']]
+  tiles.forEach(([label, v, bits], i) => {
+    const x = 32 + (i % 2) * 316, y = 96 + Math.floor(i / 2) * 124, t = 0.2 + i * 0.15
+    body += `<rect x="${x}" y="${y}" width="300" height="112" rx="20" fill="${T.sq[0]}" class="p" style="${d(t)}"/>`
+    body += badge(T, x + 20, y + 22, bits, { size: 32, delay: t + 0.1 })
+    body += text(x + 66, y + 49, v.toLocaleString('en-US'), { size: 34, weight: 700, fill: T.text, delay: t + 0.2 })
+    body += text(x + 20, y + 90, label, { size: 17, fill: T.muted, delay: t + 0.2 })
+  })
+  // the last 3 weeks as a little calendar, Sunday first
+  const today = new Date(cal[cal.length - 1].date + 'T00:00:00Z'), dow = today.getUTCDay()
+  const first = cal.length - 1 - dow - 14
+  body += text(680, 116, 'Last 3 weeks', { size: 16, fill: T.muted, delay: 0.3 })
+  'SMTWTFS'.split('').forEach((c, i) => (body += text(716 + i * 80, 146, c, { size: 15, weight: 700, fill: T.muted, anchor: 'middle', delay: 0.3 })))
+  for (let k = 0; k < 21; k++) {
+    const i = first + k, x = 680 + (k % 7) * 80, y = 160 + Math.floor(k / 7) * 46, day = cal[i]
+    const t = 0.4 + k * 0.05
+    if (!day || i >= cal.length) { body += `<rect x="${x}" y="${y}" width="72" height="38" rx="12" fill="none" stroke="${T.border}" class="p" style="${d(t)}"/>`; continue }
+    const lvl = levelOf(day.count, max), isToday = i === cal.length - 1
+    body += `<rect x="${x}" y="${y}" width="72" height="38" rx="12" fill="${T.sq[lvl]}" stroke="${isToday ? full(T) : T.border}" stroke-width="${isToday ? 3 : 1}" class="p" style="${d(t)}"/>`
+    body += text(x + 36, y + 25, String(+day.date.slice(8)), { size: 16, weight: 700, fill: lvl >= 3 ? T.card : T.text, anchor: 'middle', delay: t })
+  }
+  // languages as one bar of segments, with a legend
+  const total = gh.languages.reduce((a, l) => a + l.size, 0) || 1
+  const langs = gh.languages.slice(0, 5).map((l) => ({ name: l.name.replace(' Notebook', ''), pct: (l.size / total) * 100 }))
+  const rest = 100 - langs.reduce((a, l) => a + l.pct, 0)
+  if (rest > 0.5) langs.push({ name: 'Other', pct: rest })
+  const colors = [T.sq[4], T.sq[3], T.sq[2], T.sq[1], mix(T.muted, T.card, 0.3), T.muted]
+  body += text(32, 376, 'Languages across my repos', { size: 16, fill: T.muted, delay: 0.5 })
+  const gapW = 6, barW = 1216 - gapW * (langs.length - 1)
+  let x = 32
+  langs.forEach((l, i) => {
+    const w = Math.max(10, (l.pct / 100) * barW)
+    body += `<rect x="${x}" y="392" width="${w}" height="18" rx="9" fill="${colors[i]}" class="g" style="${d(0.6 + i * 0.15)}"/>`
+    x += w + gapW
+  })
+  x = 32
+  langs.forEach((l, i) => {
+    const label = `${l.name} ${l.pct < 1 ? '<1' : Math.round(l.pct)}%`
+    body += `<circle cx="${x + 7}" cy="${440}" r="7" fill="${colors[i]}" class="p" style="${d(0.8 + i * 0.1)}"/>` + text(x + 22, 446, label, { size: 16, fill: T.text, delay: 0.8 + i * 0.1 })
+    x += 22 + cw(16) * label.length + 28
+  })
+  return svg(1280, 476, T, body, { sample: !REAL, head: ['GitHub activity', `@${cfg.username}`, BITS.activity] })
+}
 
 async function streak(T) {
   const cal = gh.calendar.slice(-371), max = Math.max(1, ...cal.map((c) => c.count))
   const firstDow = new Date(cal[0].date + 'T00:00:00Z').getUTCDay()
   const pos = (i) => [Math.floor((i + firstDow) / 7), (i + firstDow) % 7]
   const { best, cur, curStart, curEnd } = streaks(cal)
+  const cell = 22.9, sz = 19
   let body = ''
   cal.forEach((c, i) => {
-    const [wx, wy] = pos(i), lvl = c.count === 0 ? 0 : Math.min(4, Math.ceil((c.count / max) * 4))
-    body += sqr(32 + wx * 15, 84 + wy * 15, 12, T.sq[Math.min(lvl, 3)], 0.1 + wx * 0.03, 'p', 2)
+    const [wx, wy] = pos(i)
+    body += sqr(32 + wx * cell, 96 + wy * cell, sz, T.sq[Math.min(levelOf(c.count, max), 3)], 0.1 + wx * 0.03, 'p', 4)
   })
   // the longest streak lights up one day at a time
   const step = best.len ? Math.min(0.12, 4 / best.len) : 0
   for (let k = 0; k < best.len; k++) {
     const [wx, wy] = pos(best.start + k)
-    body += sqr(32 + wx * 15 - 1, 84 + wy * 15 - 1, 14, full(T), 2 + k * step, 'p', 2.5)
+    body += sqr(32 + wx * cell, 96 + wy * cell, sz, full(T), 2 + k * step, 'p', 4)
   }
-  const days = (n) => `${n} day${n === 1 ? '' : 's'}`
   const range = (a, b) => (a <= b && cal[a] ? `${fmtDate(cal[a].date)} - ${fmtDate(cal[b].date)}` : 'none yet')
-  const total = gh.totalContributions ?? cal.reduce((a, c) => a + c.count, 0)
-  const col = [[total.toLocaleString('en-US'), 'contributions', 'in the last year'], [days(cur), 'current streak', range(curStart, curEnd)], [days(best.len), 'longest streak', range(best.start, best.end)]]
-  col.forEach(([big, label, sub], i) => {
-    const x = 866 + (i % 2) * 200, y = i < 2 ? 110 : 200
-    body += text(x, y, big, { size: 34, weight: 700, fill: i === 2 ? full(T) : T.text, delay: 0.5 + i * 0.3 })
-    body += text(x, y + 28, label, { size: 18, fill: T.text, delay: 0.6 + i * 0.3 })
-    body += text(x, y + 50, sub, { size: 16, fill: T.muted, delay: 0.6 + i * 0.3 })
+  const tiles = [[cur, 'Current streak', range(curStart, curEnd), true, '100110111'], [best.len, 'Longest this year', range(best.start, best.end), false, '111010010']]
+  tiles.forEach(([n, label, sub, hot, bits], i) => {
+    const x = 32 + i * 616, y = 272, t = 0.5 + i * 0.2, fg = hot ? T.card : T.text
+    body += `<rect x="${x}" y="${y}" width="600" height="104" rx="22" fill="${hot ? full(T) : T.sq[0]}" class="p" style="${d(t)}"/>`
+    body += badge(T, x + 24, y + 28, bits, { size: 48, bg: hot ? T.card : full(T), fg: hot ? full(T) : T.card, delay: t + 0.1 })
+    const num = String(n)
+    body += text(x + 92, y + 62, num, { size: 44, weight: 700, fill: fg, delay: t + 0.2 })
+    body += text(x + 92 + cw(44) * num.length + 10, y + 62, n === 1 ? 'day' : 'days', { size: 20, fill: fg, delay: t + 0.2 })
+    body += text(x + 92, y + 88, `${label}  ${sub}`, { size: 16, fill: hot ? T.card : T.muted, delay: t + 0.3 })
   })
-  return svg(1280, 290, T, body, { sample: !REAL, title: '~ $ git log --since="1 year ago"' })
+  return svg(1280, 404, T, body, { sample: !REAL, head: ['Streak', 'git log --since="1 year ago"', BITS.streak] })
 }
 
 async function projectsHead(T) {
-  let body = text(32, 64, '~ $ ls ~/projects', { size: 28, weight: 700, fill: T.text, delay: 0.2 })
-  for (let i = 0; i < 4; i++) body += sqr(1150 + i * 26, 44, 20, T.sq[1 + i], 0.3 + i * 0.15, 'p', 3)
-  return svg(1280, 100, T, body)
+  return svg(1280, 100, T, '', { head: ['Projects', '~/projects', BITS.projects] })
 }
 
 const LANG_COLORS = { Python: '#3572A5', JavaScript: '#F1E05A', TypeScript: '#3178C6', HTML: '#E34C26', CSS: '#663399', 'C++': '#F34B7D', 'Jupyter Notebook': '#DA5B0B' }
-async function project(T, p) {
-  let body = ''
-  for (let i = 0; i < 5; i++) body += sqr(32 + i * 18, 30, 14, T.sq[4 - (i % 4)], 0.2 + i * 0.1, 'p', 2)
-  body += text(32, 86, p.name, { size: 28, weight: 700, fill: T.text, delay: 0.4 })
-  wrap(p.description, Math.floor(570 / cw(19))).slice(0, 2).forEach((l, i) => (body += text(32, 122 + i * 26, l, { size: 19, fill: T.muted, delay: 0.6 + i * 0.1 })))
-  body += `<circle cx="40" cy="172" r="7" fill="${LANG_COLORS[p.language] ?? full(T)}" class="p" style="${d(0.9)}"/>` + text(54, 178, p.language, { size: 17, fill: T.text, delay: 0.9 })
-  let x = 54 + cw(17) * p.language.length + 24
-  p.tags.forEach((t, i) => {
-    const w = cw(15) * t.length + 20
-    body += `<rect x="${x}" y="158" width="${w}" height="26" rx="4" fill="${T.sq[0]}" stroke="${T.border}" class="f" style="${d(1 + i * 0.15)}"/>` + text(x + w / 2, 177, t, { size: 15, fill: T.muted, anchor: 'middle', delay: 1 + i * 0.15 })
-    x += w + 10
+const PROJECT_BITS = ['101010101', '111100100', '010111010', '110011110']
+async function project(T, p, i) {
+  let body = badge(T, 28, 28, PROJECT_BITS[i % 4], { size: 52, bg: T.sq[1], fg: full(T), delay: 0.2 })
+  body += `<g class="p" style="${d(0.3)}"><circle cx="582" cy="54" r="22" fill="${T.sq[0]}" stroke="${T.border}"/>${icon('arrow', 570, 42, 24, T.text)}</g>`
+  body += text(28, 124, p.name, { size: 28, weight: 700, fill: T.text, delay: 0.4 })
+  wrap(p.description, Math.floor(574 / cw(17))).slice(0, 2).forEach((l, k) => (body += text(28, 156 + k * 24, l, { size: 17, fill: T.muted, delay: 0.5 + k * 0.1 })))
+  const pills = [[p.language, null], ...p.tags.map((t) => [t, null])]
+  let x = 28
+  pills.forEach(([label], k) => {
+    const [s, w] = chip(T, x, 200, label, null, { h: 30, size: 14, delay: 0.7 + k * 0.1, weight: k === 0 ? 700 : 400 })
+    body += s
+    x += w + 8
   })
-  return svg(630, 210, T, body)
+  const stars = gh.repoStars?.[p.url.split('/').pop()]
+  if (stars > 0) { // zero stars reads as sad, so leave it off
+    const label = String(stars)
+    body += `<g class="f" style="${d(0.9)}">${icon('star', 602 - cw(17) * label.length - 26, 203, 20, full(T))}</g>` + text(602, 220, label, { size: 17, weight: 700, fill: T.text, anchor: 'end', delay: 0.9 })
+  }
+  return svg(630, 254, T, body)
 }
 
-async function linkButton(T, l, i) {
-  const w = cw(22) * l.label.length + 30 + 36, x = (300 - w) / 2
-  const body = `<g class="p" style="${d(0.2 + i * 0.2)}">${icon(l.icon, x, 31, 30, T.text)}</g>` + text(x + 46, 54, l.label, { size: 22, weight: 700, fill: T.text, delay: 0.3 + i * 0.2 })
-  return svg(300, 90, T, body)
+async function linkChip(T, l, i) {
+  const label = l.label, w = cw(22) * label.length + 30 + 38, x = (300 - w) / 2
+  const body = `<rect x="6" y="6" width="288" height="72" rx="36" fill="${T.sq[0]}" stroke="${T.border}" class="p" style="${d(0.2 + i * 0.15)}"/>` +
+    `<g class="p" style="${d(0.3 + i * 0.15)}">${icon(l.icon, x, 27, 30, T.text)}</g>` + text(x + 40, 50, label, { size: 22, weight: 700, fill: T.text, delay: 0.35 + i * 0.15 })
+  return svg(300, 84, T, body, { bare: true })
+}
+
+async function button(T, b, i) {
+  const hot = i === 0, fg = hot ? T.card : T.text, w = cw(26) * b.label.length + 36 + 44, x = (460 - w) / 2
+  const body = `<rect x="4" y="4" width="452" height="96" rx="48" fill="${hot ? full(T) : T.sq[0]}" stroke="${hot ? full(T) : T.border}" class="p" style="${d(0.2 + i * 0.2)}"/>` +
+    `<g class="p" style="${d(0.35 + i * 0.2)}">${icon(b.icon, x, 34, 36, fg)}</g>` + text(x + 52, 62, b.label, { size: 26, weight: 700, fill: fg, delay: 0.4 + i * 0.2 })
+  return svg(460, 104, T, body, { bare: true })
 }
 
 async function footer(T) {
   let body = text(32, 58, '~ $ git push origin main', { size: 26, weight: 700, fill: T.text, delay: 0.2 })
-  for (let i = 0; i < 40; i++) body += sqr(32 + i * 30.4, 86, 24, mix(T.sq[2], full(T), i / 39), 0.8 + i * 0.06, 'p', 3)
+  for (let i = 0; i < 40; i++) body += sqr(32 + i * 30.4, 86, 24, mix(T.sq[2], full(T), i / 39), 0.8 + i * 0.06, 'p', 5)
   body += text(32, 160, 'Everything up-to-date', { size: 22, fill: T.muted, delay: 3.4 })
   return svg(1280, 190, T, body)
 }
@@ -295,17 +357,16 @@ function sampleData() {
 }
 
 const out = join(dir, 'cards')
+rmSync(out, { recursive: true, force: true }) // drop cards that no longer exist
 mkdirSync(out, { recursive: true })
 const face = await facePixels()
 const files = []
 for (const theme of ['light', 'dark']) {
   const T = THEMES[theme]
-  const cards = {
-    header: await header(T, theme, face), about: await about(T), stack: await stack(T), stats: await stats(T),
-    languages: await languages(T), streak: await streak(T), projects: await projectsHead(T), footer: await footer(T),
-  }
-  for (const [i, p] of cfg.projects.entries()) cards[`project-${i + 1}`] = await project(T, p)
-  for (const [i, l] of cfg.links.entries()) cards[`link-${i + 1}`] = await linkButton(T, l, i)
+  const cards = { header: await header(T, theme, face), about: await about(T), stack: await stack(T), projects: await projectsHead(T), activity: await activity(T), streak: await streak(T), footer: await footer(T) }
+  for (const [i, p] of cfg.projects.entries()) cards[`project-${i + 1}`] = await project(T, p, i)
+  for (const [i, l] of cfg.links.entries()) cards[`link-${i + 1}`] = await linkChip(T, l, i)
+  for (const [i, b] of cfg.buttons.entries()) cards[`button-${i + 1}`] = await button(T, b, i)
   for (const [name, s] of Object.entries(cards)) {
     writeFileSync(join(out, `${name}-${theme}.svg`), s)
     files.push(`${name}-${theme}.svg`)
@@ -314,28 +375,29 @@ for (const theme of ['light', 'dark']) {
 
 /* ---------- README ---------- */
 function layout(img) {
-  const pair = (a, b) => `<p align="center">\n  ${a}\n  ${b}\n</p>`
-  const one = (x) => `<p align="center">\n  ${x}\n</p>`
+  const row = (...xs) => `<p align="center">\n  ${xs.join('\n  ')}\n</p>`
   const link = (url, x) => `<a href="${esc(url)}">${x}</a>`
+  const proj = (i) => link(cfg.projects[i].url, img(`project-${i + 1}`, `${cfg.projects[i].name}: ${cfg.projects[i].description}`, '49%'))
   return [
-    one(img('header', `${cfg.name}: ${cfg.role}, ${cfg.location}`, '100%')),
-    one(img('about', cfg.about.map((a) => a.message).join('. '), '100%')),
-    one(img('stack', `Stack: ${cfg.stack.map((s) => s.name).join(', ')}`, '100%')),
-    pair(img('stats', 'GitHub stats: commits, pull requests, issues, stars and repos', '49%'), img('languages', 'Languages I write the most', '49%')),
-    one(img('streak', 'Contributions in the last year and my longest streak', '100%')),
-    one(img('projects', 'Projects', '100%')),
-    pair(...cfg.projects.slice(0, 2).map((p, i) => link(p.url, img(`project-${i + 1}`, `${p.name}: ${p.description}`, '49%')))),
-    pair(...cfg.projects.slice(2, 4).map((p, i) => link(p.url, img(`project-${i + 3}`, `${p.name}: ${p.description}`, '49%')))),
-    one(cfg.links.map((l, i) => link(l.url, img(`link-${i + 1}`, l.label, '23%'))).join('\n  ')),
-    one(img('footer', 'git push origin main: Everything up-to-date', '100%')),
+    row(img('header', `${cfg.name}: ${cfg.role}, ${cfg.location}`, '100%')),
+    row(...cfg.links.map((l, i) => link(l.url, img(`link-${i + 1}`, l.label, '23%')))),
+    row(img('about', `About me: ${cfg.about.map((a) => a.message).join('. ')}`, '100%')),
+    row(img('stack', `Tech stack: ${[...cfg.stack.main, ...cfg.stack.tools].map((s) => s.name).join(', ')}`, '100%')),
+    row(img('projects', 'Projects', '100%')),
+    row(proj(0), proj(1)),
+    row(proj(2), proj(3)),
+    row(img('activity', 'GitHub activity: stars, contributions, repos, followers, the last 3 weeks and my languages', '100%')),
+    row(img('streak', 'My contributions this year, with current and longest streak', '100%')),
+    row(...cfg.buttons.map((b, i) => link(b.url, img(`button-${i + 1}`, b.label, '36%')))),
+    row(img('footer', 'git push origin main: Everything up-to-date', '100%')),
   ].join('\n\n')
 }
 const picture = (name, alt, width) =>
   `<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/${name}-dark.svg"><img src="profile/cards/${name}-light.svg" width="${width}" alt="${esc(alt)}"></picture>`
 writeFileSync(join(root, 'README.md'), layout(picture) + '\n')
 
-// local preview (not committed): both themes side by side at GitHub's README width
+// local preview (not committed): both themes at GitHub's README width
 const plain = (theme) => (name, alt, width) => `<img src="cards/${name}-${theme}.svg" width="${width}" alt="${esc(alt)}">`
 const col = (theme, bg) => `<section style="background:${bg};padding:24px"><h2 style="color:${theme === 'dark' ? '#e6edf3' : '#1f2328'};font:600 16px system-ui">${theme}</h2><div style="width:838px">${layout(plain(theme))}</div></section>`
-writeFileSync(join(dir, 'preview.html'), `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Profile preview</title><style>body{margin:0;display:flex;gap:0;flex-wrap:wrap}p{margin:0 0 8px}</style></head><body>${col('light', '#ffffff')}${col('dark', '#0d1117')}</body></html>`)
+writeFileSync(join(dir, 'preview.html'), `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Profile preview</title><style>body{margin:0;display:flex;flex-wrap:wrap}p{margin:0 0 8px}</style></head><body>${col('light', '#ffffff')}${col('dark', '#0d1117')}</body></html>`)
 console.log(`Rendered ${files.length} cards (${REAL ? 'real' : 'sample'} data), README.md and profile/preview.html`)

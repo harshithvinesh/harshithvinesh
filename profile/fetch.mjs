@@ -17,7 +17,7 @@ const query = `query($login: String!) {
     issues { totalCount }
     repositories(first: 100, ownerAffiliations: OWNER, isFork: false, privacy: PUBLIC) {
       totalCount
-      nodes { stargazerCount languages(first: 10) { edges { size node { name } } } }
+      nodes { name stargazerCount languages(first: 10) { edges { size node { name } } } }
     }
     contributionsCollection {
       totalCommitContributions
@@ -54,6 +54,7 @@ const data = {
     followers: u.followers.totalCount,
   },
   languages: Object.entries(langs).map(([name, size]) => ({ name, size })).sort((a, b) => b.size - a.size),
+  repoStars: Object.fromEntries(repos.map((r) => [r.name, r.stargazerCount])),
   totalContributions: cc.contributionCalendar.totalContributions,
   calendar: cc.contributionCalendar.weeks.flatMap((w) => w.contributionDays.map((d) => ({ date: d.date, count: d.contributionCount }))),
 }

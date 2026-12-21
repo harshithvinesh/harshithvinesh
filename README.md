@@ -3,20 +3,18 @@
 </p>
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/about-dark.svg"><img src="profile/cards/about-light.svg" width="100%" alt="building a WhatsApp AI receptionist for local businesses. learning reinforcement learning by teaching an AI Snake. shipped my ink portfolio at harshith-vinesh.vercel.app. started building websites for local businesses"></picture>
+  <a href="https://instagram.com/harshaag_25"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-1-dark.svg"><img src="profile/cards/link-1-light.svg" width="23%" alt="Instagram"></picture></a>
+  <a href="https://github.com/harshithvinesh"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-2-dark.svg"><img src="profile/cards/link-2-light.svg" width="23%" alt="GitHub"></picture></a>
+  <a href="https://harshith-vinesh.vercel.app"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-3-dark.svg"><img src="profile/cards/link-3-light.svg" width="23%" alt="Website"></picture></a>
+  <a href="mailto:harshithshiva28@gmail.com"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-4-dark.svg"><img src="profile/cards/link-4-light.svg" width="23%" alt="Email"></picture></a>
 </p>
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/stack-dark.svg"><img src="profile/cards/stack-light.svg" width="100%" alt="Stack: JavaScript, TypeScript, React, Node.js, Express, MongoDB, Python, n8n, WhatsApp, Claude, Tailwind, Vercel, Supabase, Git, Figma, C++"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/about-dark.svg"><img src="profile/cards/about-light.svg" width="100%" alt="About me: building a WhatsApp AI receptionist for local businesses. learning reinforcement learning by teaching an AI Snake. shipped my ink portfolio at harshith-vinesh.vercel.app. started building websites for local businesses"></picture>
 </p>
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/stats-dark.svg"><img src="profile/cards/stats-light.svg" width="49%" alt="GitHub stats: commits, pull requests, issues, stars and repos"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/languages-dark.svg"><img src="profile/cards/languages-light.svg" width="49%" alt="Languages I write the most"></picture>
-</p>
-
-<p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/streak-dark.svg"><img src="profile/cards/streak-light.svg" width="100%" alt="Contributions in the last year and my longest streak"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/stack-dark.svg"><img src="profile/cards/stack-light.svg" width="100%" alt="Tech stack: JavaScript, TypeScript, React, Node.js, Python, Express, MongoDB, n8n, WhatsApp, Claude, Tailwind, Vercel, Supabase, Git, Figma, C++"></picture>
 </p>
 
 <p align="center">
@@ -34,10 +32,16 @@
 </p>
 
 <p align="center">
-  <a href="https://instagram.com/harshaag_25"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-1-dark.svg"><img src="profile/cards/link-1-light.svg" width="23%" alt="Instagram"></picture></a>
-  <a href="https://github.com/harshithvinesh"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-2-dark.svg"><img src="profile/cards/link-2-light.svg" width="23%" alt="GitHub"></picture></a>
-  <a href="https://harshith-vinesh.vercel.app"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-3-dark.svg"><img src="profile/cards/link-3-light.svg" width="23%" alt="Website"></picture></a>
-  <a href="mailto:harshithshiva28@gmail.com"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/link-4-dark.svg"><img src="profile/cards/link-4-light.svg" width="23%" alt="Email"></picture></a>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/activity-dark.svg"><img src="profile/cards/activity-light.svg" width="100%" alt="GitHub activity: stars, contributions, repos, followers, the last 3 weeks and my languages"></picture>
+</p>
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/streak-dark.svg"><img src="profile/cards/streak-light.svg" width="100%" alt="My contributions this year, with current and longest streak"></picture>
+</p>
+
+<p align="center">
+  <a href="https://harshith-vinesh.vercel.app"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/button-1-dark.svg"><img src="profile/cards/button-1-light.svg" width="36%" alt="My website"></picture></a>
+  <a href="https://github.com/harshithvinesh?tab=repositories"><picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/button-2-dark.svg"><img src="profile/cards/button-2-light.svg" width="36%" alt="All repositories"></picture></a>
 </p>
 
 <p align="center">
