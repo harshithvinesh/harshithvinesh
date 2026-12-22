@@ -1,5 +1,5 @@
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/header-dark.svg"><img src="profile/cards/header-light.svg" width="100%" alt="HARSHITH: Web developer who builds websites and WhatsApp automations, Hanamkonda, India"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/header-dark.svg"><img src="profile/cards/header-light.svg" width="100%" alt="HARSHITH: Web developer who builds websites and WhatsApp automations, Hyderabad, India"></picture>
 </p>
 
 <p align="center">
